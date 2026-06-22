@@ -1,59 +1,218 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# API de Agenda para Clínica Dental
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+API REST para la gestión de citas de una clínica dental: autenticación de recepcionista, alta de pacientes, creación de citas y listado de citas por día. Incluye un componente en PHP puro que refactoriza la lógica legacy de creación de citas.
 
-## About Laravel
+## Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **PHP 8.2**
+- **Laravel 12**
+- **MariaDB 11**
+- **Laravel Sanctum** (autenticación por token)
+- **Docker / Docker Compose** (entorno reproducible)
+- **PHPUnit** (tests)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Requisitos para ejecutar
 
-## Learning Laravel
+Solo necesitas **Docker** y **Docker Compose** instalados. No hace falta PHP, Composer ni MariaDB en local: todo corre en contenedores.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+---
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Instalación y arranque
 
-## Laravel Sponsors
+```bash
+# 1. Levantar los contenedores (PHP + Apache + MariaDB)
+docker compose up -d --build
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+# 2. Instalar dependencias
+docker compose exec app composer install
 
-### Premium Partners
+# 3. Preparar el fichero de entorno
+docker compose exec app cp .env.example .env
+docker compose exec app php artisan key:generate
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+# 4. Ejecutar migraciones y seeders (crea tablas + datos de prueba)
+docker compose exec app php artisan migrate --seed
+```
 
-## Contributing
+> **Nota sobre el `.env`:** la conexión a base de datos debe apuntar al servicio `db`
+> (no a `localhost`), porque dentro de la red de Docker los contenedores se localizan
+> por el nombre del servicio. Los valores correctos son:
+> ```
+> DB_CONNECTION=mysql
+> DB_HOST=db
+> DB_PORT=3306
+> DB_DATABASE=clinic
+> DB_USERNAME=clinic
+> DB_PASSWORD=clinic
+> ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+> **Permisos (si la app no carga):** si Laravel no puede escribir en `storage`, ejecutar:
+> ```bash
+> docker compose exec app chown -R www-data:www-data storage bootstrap/cache
+> ```
+> (El Dockerfile ya lo aplica en el build, pero el montaje por volumen en algunos
+> sistemas puede requerirlo manualmente.)
 
-## Code of Conduct
+La API queda disponible en **http://localhost:8080**.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+### Credenciales de prueba (recepcionista)
 
-## Security Vulnerabilities
+El seeder crea un usuario de acceso:
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+- **Email:** `recepcion@clinica.test`
+- **Contraseña:** `password`
 
-## License
+---
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+## Lanzar los tests
+
+```bash
+docker compose exec app php artisan test
+```
+
+---
+
+## Endpoints
+
+Todas las respuestas siguen un formato JSON estándar con `message` y `data`. Salvo el login, todos los endpoints requieren el token en la cabecera `Authorization: Bearer {token}`.
+
+### 1. Login
+
+```
+POST /api/login
+```
+```json
+{
+  "email": "recepcion@clinica.test",
+  "password": "password"
+}
+```
+Devuelve un token Sanctum. Credenciales incorrectas → `422`.
+
+### 2. Crear paciente
+
+```
+POST /api/patients
+```
+```json
+{
+  "name": "Juan Pérez",
+  "email": "juan.perez@example.com",
+  "phone": "600123456",
+  "note": "Alergia a la penicilina"
+}
+```
+
+### 3. Crear cita
+
+```
+POST /api/appointments
+```
+```json
+{
+  "patient_id": 1,
+  "dentist_id": 1,
+  "starts_at": "2026-06-23 10:00",
+  "duration_minutes": 60,
+  "reason": "Revisión general",
+  "treatment_ids": [1, 2]
+}
+```
+El fin de la cita (`ends_at`) se calcula a partir del inicio y la duración.
+
+### 4. Listar citas por día
+
+```
+GET /api/appointments?date=2026-06-23
+```
+Devuelve las citas de ese día con: id, inicio, fin, dentist_id, patient_id, treatment_ids y motivo.
+
+### 5. Logout
+
+```
+POST /api/logout
+```
+Revoca el token actual.
+
+### Ejemplo de llamada completa (curl)
+
+```bash
+# Login y captura del token
+TOKEN=$(curl -s -X POST http://localhost:8080/api/login \
+  -H "Content-Type: application/json" -H "Accept: application/json" \
+  -d '{"email":"recepcion@clinica.test","password":"password"}' \
+  | sed -E 's/.*"token":"([^"]+)".*/\1/')
+
+# Crear cita
+curl -X POST http://localhost:8080/api/appointments \
+  -H "Content-Type: application/json" -H "Accept: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"patient_id":1,"dentist_id":1,"starts_at":"2026-06-23 10:00","duration_minutes":60,"reason":"Revisión general","treatment_ids":[1,2]}'
+
+# Listar citas del día
+curl "http://localhost:8080/api/appointments?date=2026-06-23" \
+  -H "Accept: application/json" -H "Authorization: Bearer $TOKEN"
+```
+
+---
+
+## Modelo de datos
+
+- **users** — recepcionista (usuario de la aplicación que se autentica).
+- **patients** — nombre, email (único), teléfono, nota.
+- **dentists** — nombre.
+- **treatments** — nombre, duración (minutos), precio en céntimos.
+- **appointments** — paciente, dentista, inicio, fin, duración, motivo.
+- **appointment_treatment** — tabla pivote (relación muchos a muchos entre cita y tratamientos), con clave primaria compuesta.
+
+---
+
+## Refactorización del código legacy (Tarea 1)
+
+El componente que reemplaza la función legacy `crearCita` vive en `app/Domain/Scheduling/`
+y es **PHP puro** (no importa nada de Laravel). Encapsula la validación y el cálculo de
+la cita, separando la lógica de la persistencia.
+
+El análisis detallado de los problemas del legacy y las decisiones de la refactorización
+está en **[`docs/REFACTOR_LEGACY.md`](docs/REFACTOR_LEGACY.md)**.
+
+Se prueba de forma aislada (sin base de datos) en `tests/Unit/AppointmentSchedulerTest.php`.
+
+---
+
+## Decisiones de arquitectura
+
+- **Laravel 12 sobre PHP 8.2.** Se descartó la rama 11 por advisories de seguridad activos en sus versiones, y no se subió a 13 para no forzar PHP 8.3 sin necesidad para el alcance del ejercicio.
+
+- **Recepcionista = tabla `users` nativa.** El enunciado lo describe como "usuario de la aplicación". Con un único actor que se autentica, montar un guard propio sería sobreingeniería. En un sistema con varios roles, se separarían usuarios de administración de actores de negocio.
+
+- **Capa de servicio solo donde aporta.** La creación de citas usa un `AppointmentService` porque concentra lógica de negocio (validación de dominio, cálculo del fin, asociación de tratamientos, atomicidad). En cambio, crear un paciente es un CRUD puro y usa Eloquent directo desde un controlador fino: añadir capas ahí sería sobreingeniería.
+
+- **Componente de dominio en PHP puro.** La lógica de creación de cita (refactor del legacy) está desacoplada del framework y es testeable sin base de datos. La persistencia se delega a la capa de aplicación (Eloquent).
+
+- **Dinero en céntimos enteros.** El precio de los tratamientos se guarda como entero (`price_cents`), nunca como decimal/float, para evitar errores de redondeo. La conversión a euros es responsabilidad de la presentación.
+
+- **`ends_at` calculado y persistido.** El fin de la cita se calcula al crear (inicio + duración) y se guarda, de modo que el listado lo sirve directamente y queda fijado tal como se calculó.
+
+- **Tabla pivote con clave primaria compuesta.** Impide asociaciones duplicadas cita-tratamiento por diseño del esquema, no por código.
+
+- **Índice compuesto `(dentist_id, starts_at)`** para optimizar el listado de citas por día.
+
+- **Prevención de N+1.** El listado de citas usa eager loading (`with('treatments')`), evitando una consulta por cada cita.
+
+- **Validación y normalización en el borde.** Cada entrada se valida con Form Requests; los datos de paciente se normalizan (trim, email a minúsculas) antes de validar.
+
+- **Mensaje de login genérico.** Ante credenciales incorrectas no se revela si el email existe, para evitar enumeración de usuarios.
+
+---
+
+## Trabajo pendiente / fuera de alcance
+
+Por el límite de tiempo del ejercicio, quedan como posibles mejoras:
+
+- **Tests de integración de los endpoints** (feature tests sobre la API). Actualmente los tests cubren el componente de dominio puro; los de los endpoints serían el siguiente paso natural.
+- **Mapeo centralizado de excepciones de dominio a HTTP.** La `InvalidAppointmentException` del componente puro debería traducirse a un `422` mediante un handler central, en lugar de propagarse como error genérico.
+- **Validación de solapamiento de citas** (que un dentista no tenga dos citas a la vez). No lo pide el enunciado; sería una regla de negocio añadida.
+- **Colección Postman** como alternativa a los ejemplos curl.
