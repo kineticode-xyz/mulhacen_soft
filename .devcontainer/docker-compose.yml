@@ -1,0 +1,8 @@
+# Override SOLO para desarrollo con VS Code Dev Containers.
+# Reutiliza el docker-compose.yml de la raíz; no lo modifica.
+services:
+  app:
+    ports: !reset []
+    command: sleep infinity
+  db:
+    ports: !reset []

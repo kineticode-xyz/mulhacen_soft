@@ -18,6 +18,7 @@ class DatabaseSeeder extends Seeder
             ReceptionistSeeder::class,
             DentistSeeder::class,
             TreatmentSeeder::class,
+            SpecialitySeeder::class,
         ]);
     }
 }
