@@ -57,12 +57,14 @@ docker compose exec app php artisan migrate --seed
 
 La API queda disponible en **http://localhost:8080**.
 
+Nota: El proyecto incluye configuración .devcontainer/ para desarrollo con VS Code Dev Containers.
+
 ### Credenciales de prueba (recepcionista)
 
 El seeder crea un usuario de acceso:
 
-- **Email:** `recepcion@clinica.test`
-- **Contraseña:** `password`
+- **Email:** `recepcionista@pruebasmulhacen.com`
+- **Contraseña:** `0dHGgfh49v`
 
 ---
 
@@ -85,8 +87,8 @@ POST /api/login
 ```
 ```json
 {
-  "email": "recepcion@clinica.test",
-  "password": "password"
+  "email": "recepcionista@pruebasmulhacen.com",
+  "password": "0dHGgfh49v"
 }
 ```
 Devuelve un token Sanctum. Credenciales incorrectas → `422`.
@@ -122,6 +124,10 @@ POST /api/appointments
 ```
 El fin de la cita (`ends_at`) se calcula a partir del inicio y la duración.
 
+**Respuestas de error:**
+- `422` — datos inválidos (paciente/dentista inexistente, duración no positiva, fecha mal formada, etc.).
+- `409` — el dentista ya tiene una cita que solapa con el horario solicitado.
+
 ### 4. Listar citas por día
 
 ```
@@ -142,7 +148,7 @@ Revoca el token actual.
 # Login y captura del token
 TOKEN=$(curl -s -X POST http://localhost:8080/api/login \
   -H "Content-Type: application/json" -H "Accept: application/json" \
-  -d '{"email":"recepcion@clinica.test","password":"password"}' \
+  -d '{"email":"recepcionista@pruebasmulhacen.com","password":"0dHGgfh49v"}' \
   | sed -E 's/.*"token":"([^"]+)".*/\1/')
 
 # Crear cita
@@ -162,11 +168,13 @@ curl "http://localhost:8080/api/appointments?date=2026-06-23" \
 
 - **users** — recepcionista (usuario de la aplicación que se autentica).
 - **patients** — nombre, email (único), teléfono, nota.
-- **dentists** — nombre.
-- **treatments** — nombre, duración (minutos), precio en céntimos.
-- **appointments** — paciente, dentista, inicio, fin, duración, motivo.
-- **appointment_treatment** — tabla pivote (relación muchos a muchos entre cita y tratamientos), con clave primaria compuesta.
+- **specialities** — catálogo de especialidades (Ortodoncia, Prótesis, Cirugía, Diagnosis, General).
+- **dentists** — nombre y apellidos. Relación muchos-a-muchos con especialidades (`dentist_speciality`, clave primaria compuesta).
+- **treatments** — nombre, duración (minutos), precio en céntimos, y especialidad (relación 1:N: cada tratamiento pertenece a una especialidad).
+- **appointments** — paciente, dentista, inicio, fin, duración, motivo (opcional).
+- **appointment_treatment** — tabla pivote (muchos-a-muchos entre cita y tratamientos), con clave primaria compuesta.
 
+> La relación dentista–tratamiento es **derivada** vía especialidad: un dentista puede aplicar los tratamientos de las especialidades que practica. No se modela una tabla directa dentista–tratamiento porque el enunciado relaciona ambos a través de la especialidad.
 ---
 
 ## Refactorización del código legacy (Tarea 1)
@@ -210,9 +218,15 @@ Se prueba de forma aislada (sin base de datos) en `tests/Unit/AppointmentSchedul
 
 ## Trabajo pendiente / fuera de alcance
 
-Por el límite de tiempo del ejercicio, quedan como posibles mejoras:
+Implementado tras la primera entrega:
 
-- **Tests de integración de los endpoints** (feature tests sobre la API). Actualmente los tests cubren el componente de dominio puro; los de los endpoints serían el siguiente paso natural.
-- **Mapeo centralizado de excepciones de dominio a HTTP.** La `InvalidAppointmentException` del componente puro debería traducirse a un `422` mediante un handler central, en lugar de propagarse como error genérico.
-- **Validación de solapamiento de citas** (que un dentista no tenga dos citas a la vez). No lo pide el enunciado; sería una regla de negocio añadida.
+- **Datos del enunciado en los seeders.** Recepcionista, dentistas, tratamientos y especialidades se cargan con los datos exactos de la especificación.
+- **Especialidades modeladas** como entidad propia, con sus relaciones (dentista–especialidad M2M, tratamiento–especialidad 1:N).
+- **Mapeo de excepciones de dominio a HTTP.** `InvalidAppointmentException` se traduce a un `422` con el formato de error estándar de la API, mediante un handler central en `bootstrap/app.php`.
+- **Validación de solapamiento de citas.** Un dentista no puede tener dos citas que se solapen; se devuelve `409 Conflict`. Cubierto con tests de integración.
+
+Quedan como posibles mejoras:
+
+- **Condición de carrera en el solapamiento.** La comprobación se hace dentro de la transacción de creación, justo antes de insertar. Bajo concurrencia alta, dos peticiones simultáneas para el mismo hueco podrían pasar ambas la comprobación antes de insertar. Una solución robusta sería un bloqueo pesimista (`lockForUpdate`) sobre las citas del dentista, o una restricción de exclusión a nivel de base de datos.
+- **Más feature tests.** Hay tests de integración del solapamiento; ampliarlos al resto de endpoints (login, alta de paciente, listado) sería el siguiente paso.
 - **Colección Postman** como alternativa a los ejemplos curl.
