@@ -18,7 +18,7 @@ return new class extends Migration
             $table->dateTime('starts_at');
             $table->dateTime('ends_at');
             $table->unsignedInteger('duration_minutes');
-            $table->string('reason');
+            $table->string('reason')->nullable();
             $table->timestamps();
 
             $table->index(['dentist_id', 'starts_at']);
