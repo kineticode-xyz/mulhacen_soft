@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Domain\Scheduling\AppointmentScheduler;
+use App\Exceptions\AppointmentOverlapException;
 use App\Models\Appointment;
 use Illuminate\Support\Facades\DB;
 
@@ -12,8 +13,7 @@ class AppointmentService
 {
     public function __construct(
         private readonly AppointmentScheduler $scheduler,
-    ) {
-    }
+    ) {}
 
     /**
      * Crea una cita: valida y calcula con el componente de dominio,
@@ -42,6 +42,20 @@ class AppointmentService
 
         // 2. Persistencia atómica: cita + asociación de tratamientos.
         return DB::transaction(function () use ($scheduled): Appointment {
+            // Conflicto de agenda: el dentista no puede tener dos citas que se solapen.
+            // Dos intervalos [a_ini, a_fin) y [b_ini, b_fin) se solapan si:
+            //   a_ini < b_fin  Y  a_fin > b_ini
+            // Se comprueba dentro de la transaccion, justo antes de insertar.
+            $overlaps = Appointment::query()
+                ->where('dentist_id', $scheduled->dentistId)
+                ->where('starts_at', '<', $scheduled->endsAt)
+                ->where('ends_at', '>', $scheduled->startsAt)
+                ->exists();
+
+            if ($overlaps) {
+                throw AppointmentOverlapException::forDentist();
+            }
+
             $appointment = Appointment::create([
                 'patient_id' => $scheduled->patientId,
                 'dentist_id' => $scheduled->dentistId,
