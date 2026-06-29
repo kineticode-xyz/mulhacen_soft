@@ -16,9 +16,10 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             ReceptionistSeeder::class,
+            SpecialitySeeder::class,
             DentistSeeder::class,
             TreatmentSeeder::class,
-            SpecialitySeeder::class,
+
         ]);
     }
 }

@@ -14,6 +14,7 @@ return new class extends Migration
         Schema::create('treatments', function (Blueprint $table) {
             $table->id();
             $table->string('name');
+            $table->foreignId('speciality_id')->constrained('specialities')->restrictOnDelete();
             $table->unsignedInteger('duration_minutes');
             $table->unsignedInteger('price_cents');
             $table->timestamps();

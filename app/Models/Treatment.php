@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Treatment extends Model
@@ -12,6 +13,7 @@ class Treatment extends Model
 
     protected $fillable = [
         'name',
+        'speciality_id',
         'duration_minutes',
         'price_cents',
     ];
@@ -20,6 +22,11 @@ class Treatment extends Model
         'duration_minutes' => 'integer',
         'price_cents' => 'integer',
     ];
+
+    public function speciality(): BelongsTo
+    {
+        return $this->belongsTo(Speciality::class);
+    }
 
     public function appointments(): BelongsToMany
     {

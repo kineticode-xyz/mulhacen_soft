@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Speciality;
 use App\Models\Treatment;
 use Illuminate\Database\Seeder;
 
@@ -9,19 +10,26 @@ class TreatmentSeeder extends Seeder
 {
     public function run(): void
     {
+        // Datos del enunciado (seccion "Datos para la BD").
+        // price_cents = importe base en centimos (3999,95 EUR -> 399995).
         $treatments = [
-            ['name' => 'Limpieza dental', 'duration_minutes' => 30, 'price_cents' => 4500],
-            ['name' => 'Empaste', 'duration_minutes' => 45, 'price_cents' => 6000],
-            ['name' => 'Endodoncia', 'duration_minutes' => 90, 'price_cents' => 18000],
-            ['name' => 'Extracción', 'duration_minutes' => 40, 'price_cents' => 8000],
-            ['name' => 'Revisión', 'duration_minutes' => 20, 'price_cents' => 3000],
-            ['name' => 'Blanqueamiento', 'duration_minutes' => 60, 'price_cents' => 25000],
+            ['name' => 'Brackets',               'speciality' => 'Ortodoncia', 'price_cents' => 399995, 'duration_minutes' => 45],
+            ['name' => 'Composite',              'speciality' => 'Prótesis',   'price_cents' => 68000,  'duration_minutes' => 60],
+            ['name' => 'Exp. Maxilar',           'speciality' => 'Cirugía',    'price_cents' => 900000, 'duration_minutes' => 120],
+            ['name' => 'Radiografía panorámica', 'speciality' => 'Diagnosis',  'price_cents' => 5000,   'duration_minutes' => 10],
+            ['name' => 'Blanqueamiento',         'speciality' => 'General',    'price_cents' => 19962,  'duration_minutes' => 20],
         ];
 
-        foreach ($treatments as $treatment) {
+        foreach ($treatments as $t) {
+            $speciality = Speciality::where('name', $t['speciality'])->firstOrFail();
+
             Treatment::firstOrCreate(
-                ['name' => $treatment['name']],
-                $treatment
+                ['name' => $t['name']],
+                [
+                    'speciality_id'    => $speciality->id,
+                    'price_cents'      => $t['price_cents'],
+                    'duration_minutes' => $t['duration_minutes'],
+                ]
             );
         }
     }
