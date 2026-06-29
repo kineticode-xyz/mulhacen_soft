@@ -10,11 +10,12 @@ class ReceptionistSeeder extends Seeder
 {
     public function run(): void
     {
+        // Usuario recepcionista del enunciado (seccion "Datos para la BD").
         User::updateOrCreate(
-            ['email' => 'recepcion@clinica.test'],
+            ['email' => 'recepcionista@pruebasmulhacen.com'],
             [
-                'name' => 'Recepción Clínica',
-                'password' => Hash::make('password'),
+                'name' => 'Recepción Mulhacén',
+                'password' => Hash::make('0dHGgfh49v'),
             ]
         );
     }
